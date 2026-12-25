@@ -53,7 +53,7 @@ h1 span{color:var(--orange)}
 .sub{color:var(--muted);font-size:14px;margin-top:2px}
 nav{display:flex;gap:8px;padding:8px 12px;flex-wrap:wrap;position:relative;z-index:10}
 button{pointer-events:auto;touch-action:manipulation;-webkit-user-select:none;user-select:none}
-nav button{flex:1 1 22%;min-height:56px;font-size:17px;font-weight:700;border-radius:12px;
+nav button{flex:1 1 18%;min-height:56px;font-size:17px;font-weight:700;border-radius:12px;
   border:2px solid var(--line);background:var(--panel);color:var(--text);cursor:pointer}
 nav button.active{background:var(--orange);border-color:var(--orange);color:#16181a}
 main{padding:6px 12px 28px;max-width:1100px;margin:0 auto}
@@ -106,6 +106,15 @@ ul.history button{min-width:52px;min-height:48px;border-radius:10px;border:0;bac
 .marks{font-size:17px;line-height:1.7;font-variant-numeric:tabular-nums;word-break:break-word}
 .note{background:#2a2113;border:1px solid #6b5216;color:#ffd97a;border-radius:12px;padding:12px 14px;line-height:1.45}
 footer{color:var(--muted);text-align:center;padding:18px;font-size:14px}
+#camStage{position:relative;background:#000;border:2px solid var(--line);border-radius:14px;overflow:hidden;touch-action:manipulation;aspect-ratio:4/3;max-height:70dvh;margin:0 auto}
+#camVideo,#camFrozen,#camOverlay{position:absolute;inset:0;width:100%;height:100%}
+#camVideo{object-fit:contain;background:#000}
+#camFrozen{display:none;object-fit:contain;background:#000}
+#camOverlay{z-index:3}
+.camModeRow{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.camModeRow button{flex:1 1 40%}
+#camStatus{min-height:24px}
+input[type=file]{width:100%;min-height:56px;font-size:17px;color:var(--text);padding:12px 0}
 @media(orientation:landscape) and (max-height:500px){
   #rulerCanvas{height:150px}#tapeCanvas{height:160px}.readout{font-size:34px}
 }
@@ -116,7 +125,7 @@ footer{color:var(--muted);text-align:center;padding:18px;font-size:14px}
   <div class="logo" aria-hidden="true"></div>
   <div>
     <h1>TAPE <span>MEASURE</span></h1>
-    <div class="sub">Calibrated screen ruler &bull; 100-ft virtual tape &bull; converter</div>
+    <div class="sub">Calibrated screen ruler &bull; 100-ft virtual tape &bull; camera measure</div>
   </div>
 </header>
 
@@ -125,6 +134,7 @@ footer{color:var(--muted);text-align:center;padding:18px;font-size:14px}
   <button data-tab="tape">🎗️ Tape</button>
   <button data-tab="convert">🔁 Convert</button>
   <button data-tab="marks">🧱 Marks</button>
+  <button data-tab="camera">📷 Camera</button>
 </nav>
 
 <main>
@@ -268,6 +278,57 @@ footer{color:var(--muted);text-align:center;padding:18px;font-size:14px}
   </div>
 </section>
 
+
+<!-- ============ CAMERA ============ -->
+<section id="tab-camera" class="tab">
+  <div class="card">
+    <h2>📷 Camera measure</h2>
+    <div class="note">⚠️ <b>Estimate only.</b> The reference object and the thing you measure must be in the <b>same plane</b> (same distance from the camera, flat side by side). Anything closer looks bigger and reads long; anything farther reads short. For a cut that matters, confirm with a real tape.</div>
+    <div class="readout" id="camReadout" style="margin-top:14px">—</div>
+    <div class="readout2" id="camDecimal">Calibrate first, then tap two points</div>
+    <div class="readout3" id="camMetric"></div>
+    <p id="camStatus" style="text-align:center">Tap START CAMERA and allow camera access.</p>
+    <div id="camStage">
+      <video id="camVideo" playsinline muted autoplay></video>
+      <canvas id="camFrozen"></canvas>
+      <canvas id="camOverlay"></canvas>
+    </div>
+    <div class="btnrow">
+      <button class="big" id="camStart">📷 START CAMERA</button>
+      <button class="big alt" id="camFreeze" disabled>❄ FREEZE</button>
+      <button class="big alt" id="camRetake" disabled>↺ RETAKE / LIVE</button>
+    </div>
+    <div class="btnrow">
+      <button class="big alt" id="camTorch" disabled>🔦 TORCH</button>
+      <button class="big alt" id="camStop" disabled>■ STOP CAMERA</button>
+    </div>
+    <div class="camModeRow">
+      <button class="big" id="camModeRef">1 • CALIBRATE</button>
+      <button class="big alt" id="camModeMeas">2 • MEASURE</button>
+    </div>
+    <p id="camInstruct"><b>Step 1:</b> Put a known-size object flat beside what you're measuring. Tap its two ends (R1, R2).</p>
+    <label for="camRefPreset">Reference object</label>
+    <select id="camRefPreset">
+      <option value="3.375" selected>Credit / debit card — long edge 3.375&Prime;</option>
+      <option value="2.125">Credit / debit card — short edge 2.125&Prime;</option>
+      <option value="6.14">US dollar bill — long edge 6.14&Prime;</option>
+      <option value="11">Letter paper — long edge 11&Prime;</option>
+      <option value="8.5">Letter paper — short edge 8.5&Prime;</option>
+      <option value="12">Ruler / known 12&Prime;</option>
+      <option value="custom">Custom length…</option>
+    </select>
+    <label for="camRefInches">Reference length (inches)</label>
+    <input type="number" id="camRefInches" inputmode="decimal" step="any" min="0" value="3.375">
+    <div class="btnrow">
+      <button class="big good" id="camAdd" disabled>＋ ADD</button>
+      <button class="big alt" id="camSave" disabled>★ SAVE</button>
+      <button class="big alt" id="camClear">✕ CLEAR POINTS</button>
+    </div>
+    <label for="camPhoto">No camera permission? Take / pick a photo instead</label>
+    <input type="file" id="camPhoto" accept="image/*" capture="environment">
+  </div>
+</section>
+
 <!-- ============ HISTORY / TOTAL (shared) ============ -->
 <div class="card">
   <h2>🧮 Running total &amp; saved measurements</h2>
@@ -318,6 +379,14 @@ function cmToInches(cm){return cm/2.54;}
 function boardFeet(thickIn,widthIn,lengthFt,qty){return thickIn*widthIn*lengthFt*(qty||1)/12;}
 function studMarks(wallInches,spacing){
   var marks=[];for(var x=spacing;x<wallInches;x+=spacing)marks.push(x);return marks;
+}
+function pointDist(a,b,w,h){
+  var dx=(b.x-a.x)*w, dy=(b.y-a.y)*h;
+  return Math.sqrt(dx*dx+dy*dy);
+}
+function camMeasureInches(refPx,refInches,measPx){
+  if(!(refPx>0)||!(refInches>0)||!(measPx>=0))return 0;
+  return measPx/refPx*refInches;
 }
 // MATH-END
 
@@ -680,8 +749,224 @@ on("bfBtn","click",function(){
   $("bfOut2").textContent=(bf/qty).toFixed(2)+" board feet per board • "+qty+" board(s)";
 });
 
+
+/* ================= CAMERA MEASURE ================= */
+var camStream=null, camTrack=null, camMode="ref", camFrozen=false, camTorchOn=false;
+var camRefPts=[], camMeasPts=[], camInches=0;
+function camStageSize(){
+  var s=$("camStage");
+  return {w:(s&&s.clientWidth)||360, h:(s&&s.clientHeight)||270};
+}
+function camRefLength(){
+  var v=parseFloat(($("camRefInches")||{}).value);
+  return (isFinite(v)&&v>0)?v:0;
+}
+function camSetStatus(msg){var el=$("camStatus");if(el)el.textContent=msg;}
+function camSetMode(mode){
+  camMode=mode;
+  var r=$("camModeRef"),m=$("camModeMeas"),ins=$("camInstruct");
+  if(r){r.classList.toggle("alt",mode!=="ref");}
+  if(m){m.classList.toggle("alt",mode!=="meas");}
+  if(ins)ins.innerHTML=(mode==="ref")
+    ?"<b>Step 1:</b> Put a known-size object flat beside what you're measuring, same distance from the camera. Tap its two ends (R1, R2)."
+    :"<b>Step 2:</b> Tap the two ends of what you're measuring (M1, M2) — same plane as the reference.";
+  camDrawOverlay();
+}
+function camUpdateReadout(){
+  var s=camStageSize(), refPx=0, measPx=0;
+  if(camRefPts.length===2)refPx=pointDist(camRefPts[0],camRefPts[1],s.w,s.h);
+  if(camMeasPts.length===2)measPx=pointDist(camMeasPts[0],camMeasPts[1],s.w,s.h);
+  camInches=camMeasureInches(refPx,camRefLength(),measPx);
+  var ready=camInches>0;
+  var add=$("camAdd"),save=$("camSave");
+  if(add)add.disabled=!ready;
+  if(save)save.disabled=!ready;
+  if(ready){
+    var f=fmtAll(camInches);
+    $("camReadout").textContent=f.imperial;
+    $("camDecimal").textContent=f.decimal+"  (estimate)";
+    $("camMetric").textContent=f.metric;
+  }else if(camRefPts.length===2&&camMeasPts.length<2){
+    $("camReadout").textContent="✓ Calibrated";
+    $("camDecimal").textContent="Reference = "+camRefLength()+'" — now tap M1 and M2';
+    $("camMetric").textContent="";
+  }else{
+    $("camReadout").textContent="—";
+    $("camDecimal").textContent="Calibrate first, then tap two points";
+    $("camMetric").textContent="";
+  }
+  return camInches;
+}
+function camDrawOverlay(){
+  var cv=$("camOverlay");if(!cv)return;
+  var s=camStageSize(),d=window.devicePixelRatio||1;
+  cv.width=Math.max(1,Math.round(s.w*d));cv.height=Math.max(1,Math.round(s.h*d));
+  var c=getCtx(cv);c.setTransform(d,0,0,d,0,0);
+  c.clearRect(0,0,s.w,s.h);
+  function drawPair(pts,color,label){
+    if(!pts.length)return;
+    c.strokeStyle=color;c.fillStyle=color;c.lineWidth=4;
+    if(pts.length===2){
+      c.beginPath();
+      c.moveTo(pts[0].x*s.w,pts[0].y*s.h);
+      c.lineTo(pts[1].x*s.w,pts[1].y*s.h);
+      c.stroke();
+    }
+    pts.forEach(function(pt,i){
+      var x=pt.x*s.w,y=pt.y*s.h;
+      c.beginPath();c.arc(x,y,15,0,Math.PI*2);c.fill();
+      c.fillStyle="#16181a";c.font="bold 13px sans-serif";c.textAlign="center";
+      c.fillText(label+(i+1),x,y+5);c.fillStyle=color;
+    });
+    if(pts.length===2&&label==="M"&&camInches>0){
+      var mx=(pts[0].x+pts[1].x)/2*s.w,my=(pts[0].y+pts[1].y)/2*s.h;
+      var txt=formatImperial(camInches);
+      c.font="bold 20px sans-serif";
+      var tw=(c.measureText?c.measureText(txt).width:80)+20;
+      c.fillStyle="rgba(10,10,10,0.78)";
+      c.fillRect(mx-tw/2,my-38,tw,30);
+      c.fillStyle="#f5c518";c.textAlign="center";
+      c.fillText(txt,mx,my-16);
+    }
+  }
+  drawPair(camRefPts,"#f5c518","R");
+  drawPair(camMeasPts,"#37c978","M");
+}
+function camTap(clientX,clientY){
+  var s=camStageSize(),stage=$("camStage");
+  var r=stage.getBoundingClientRect();
+  var pt={x:Math.max(0,Math.min(1,(clientX-r.left)/s.w)),
+          y:Math.max(0,Math.min(1,(clientY-r.top)/s.h))};
+  if(camMode==="ref"){
+    if(camRefPts.length>=2)camRefPts=[];
+    camRefPts.push(pt);
+    if(camRefPts.length===2)camSetMode("meas");
+  }else{
+    if(camMeasPts.length>=2)camMeasPts=[];
+    camMeasPts.push(pt);
+  }
+  camUpdateReadout();camDrawOverlay();
+}
+function camSetButtons(){
+  var live=!!camStream;
+  var fr=$("camFreeze"),rt=$("camRetake"),st=$("camStop"),to=$("camTorch"),start=$("camStart");
+  if(fr)fr.disabled=!live||camFrozen;
+  if(rt)rt.disabled=!camFrozen;
+  if(st)st.disabled=!live;
+  if(start)start.textContent=live?"📷 CAMERA ON":"📷 START CAMERA";
+  var torchOk=false;
+  try{torchOk=!!(camTrack&&camTrack.getCapabilities&&camTrack.getCapabilities().torch);}catch(e){}
+  if(to){to.disabled=!torchOk;to.textContent=camTorchOn?"🔦 TORCH ON":"🔦 TORCH";}
+}
+function camStopStream(){
+  if(camStream){try{camStream.getTracks().forEach(function(tr){tr.stop();});}catch(e){}}
+  camStream=null;camTrack=null;camTorchOn=false;
+  var v=$("camVideo");if(v)v.srcObject=null;
+  camSetButtons();
+}
+safeInit("camera",function(){
+  on("camStart","click",function(){
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+      camSetStatus("Camera not available in this browser. Use the photo picker below, or open this page in Chrome (Android) / Safari (iPhone) over HTTPS.");
+      return;
+    }
+    camSetStatus("Asking for camera permission…");
+    navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false})
+    .then(function(stream){
+      camStream=stream;
+      camTrack=stream.getVideoTracks?stream.getVideoTracks()[0]:null;
+      var v=$("camVideo");
+      v.srcObject=stream;
+      v.setAttribute("playsinline","");v.muted=true;
+      var p=v.play();if(p&&p.catch)p.catch(function(){});
+      camFrozen=false;
+      var fz=$("camFrozen");if(fz)fz.style.display="none";
+      camSetStatus("Camera live. Step 1: tap the two ends of your reference object.");
+      camSetButtons();camDrawOverlay();
+    })
+    .catch(function(err){
+      camSetStatus("Camera permission denied or no camera found. Allow camera access in your browser settings, or use the photo picker below — measuring works the same on a photo.");
+      camSetButtons();
+    });
+  });
+  onEl($("camVideo"),"loadedmetadata",function(){
+    var v=$("camVideo"),stage=$("camStage");
+    if(v.videoWidth&&v.videoHeight&&stage)stage.style.aspectRatio=v.videoWidth+" / "+v.videoHeight;
+    camDrawOverlay();
+  });
+  on("camStop","click",function(){camStopStream();camSetStatus("Camera stopped. Tap START CAMERA to use it again.");});
+  on("camFreeze","click",function(){
+    var v=$("camVideo"),fz=$("camFrozen");
+    if(!v||!fz||!v.videoWidth){camSetStatus("Nothing to freeze yet — start the camera first.");return;}
+    fz.width=v.videoWidth;fz.height=v.videoHeight;
+    try{getCtx(fz).drawImage(v,0,0,fz.width,fz.height);}catch(e){}
+    fz.style.display="block";camFrozen=true;
+    camSetStatus("Frozen. Tap your points on the still frame.");
+    camSetButtons();camDrawOverlay();
+  });
+  on("camRetake","click",function(){
+    var fz=$("camFrozen");if(fz)fz.style.display="none";
+    camFrozen=false;camRefPts=[];camMeasPts=[];camInches=0;
+    camSetMode("ref");camUpdateReadout();
+    camSetStatus(camStream?"Live again. Step 1: tap the reference ends.":"Points cleared. Start the camera or pick a photo.");
+    camSetButtons();camDrawOverlay();
+  });
+  on("camTorch","click",function(){
+    if(!camTrack||!camTrack.applyConstraints)return;
+    camTorchOn=!camTorchOn;
+    camTrack.applyConstraints({advanced:[{torch:camTorchOn}]})
+      .then(function(){camSetButtons();})
+      .catch(function(){camTorchOn=false;camSetStatus("Torch not supported on this camera.");camSetButtons();});
+  });
+  on("camModeRef","click",function(){camSetMode("ref");});
+  on("camModeMeas","click",function(){
+    if(camRefPts.length<2){camSetStatus("Calibrate first — tap R1 and R2 on your reference object.");return;}
+    camSetMode("meas");
+  });
+  on("camRefPreset","change",function(){
+    if(this.value!=="custom")$("camRefInches").value=this.value;
+    camUpdateReadout();camDrawOverlay();
+  });
+  on("camRefInches","input",function(){camUpdateReadout();camDrawOverlay();});
+  on("camClear","click",function(){
+    camRefPts=[];camMeasPts=[];camInches=0;
+    camSetMode("ref");camUpdateReadout();camDrawOverlay();
+  });
+  on("camAdd","click",function(){if(camInches>0)addToTotal(camInches,1,"Camera");});
+  on("camSave","click",function(){if(camInches>0)addToTotal(camInches,1,"Saved camera",true);});
+  onEl($("camOverlay"),"pointerdown",function(e){e.preventDefault();camTap(e.clientX,e.clientY);});
+  on("camPhoto","change",function(){
+    var file=this.files&&this.files[0];if(!file)return;
+    var url=null;
+    try{url=URL.createObjectURL(file);}catch(e){}
+    if(!url){camSetStatus("Could not open that photo.");return;}
+    var img=new Image();
+    img.onload=function(){
+      var fz=$("camFrozen"),stage=$("camStage");
+      fz.width=img.naturalWidth||img.width;fz.height=img.naturalHeight||img.height;
+      if(stage&&fz.width&&fz.height)stage.style.aspectRatio=fz.width+" / "+fz.height;
+      try{getCtx(fz).drawImage(img,0,0,fz.width,fz.height);}catch(e){}
+      fz.style.display="block";camFrozen=true;
+      camRefPts=[];camMeasPts=[];camSetMode("ref");camUpdateReadout();
+      camSetStatus("Photo loaded. Step 1: tap the two ends of your reference object.");
+      camSetButtons();camDrawOverlay();
+      try{URL.revokeObjectURL(url);}catch(e){}
+    };
+    img.onerror=function(){camSetStatus("Could not open that photo.");};
+    img.src=url;
+  });
+  /* stop camera when leaving the tab (battery / privacy) */
+  each(document.querySelectorAll("nav button"),function(btn){
+    btn.addEventListener("click",function(){
+      if(btn.dataset.tab!=="camera"&&camStream){camStopStream();}
+      if(btn.dataset.tab==="camera")setTimeout(camDrawOverlay,50);
+    });
+  });
+  camSetMode("ref");camUpdateReadout();camSetButtons();
+});
+
 /* ================= INIT ================= */
-window.addEventListener("resize",function(){safeInit("resize ruler",drawRuler);safeInit("resize tape",drawTape);});
+window.addEventListener("resize",function(){safeInit("resize ruler",drawRuler);safeInit("resize tape",drawTape);safeInit("resize cam",function(){camUpdateReadout();camDrawOverlay();});});
 window.addEventListener("orientationchange",function(){setTimeout(function(){safeInit("rotate ruler",drawRuler);safeInit("rotate tape",drawTape);},250);});
 safeInit("calibration",function(){applyCalibration(false);});
 safeInit("tape init",function(){setTape(48);});
