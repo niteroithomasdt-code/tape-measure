@@ -14,6 +14,7 @@
 <script>
 /* Inline PWA manifest (data URI) so this stays a single file. */
 (function(){
+ try{
   var manifest={
     name:"Tape Measure", short_name:"TapeMeasure",
     display:"standalone", orientation:"any",
@@ -25,6 +26,7 @@
   link.rel="manifest";
   link.href="data:application/manifest+json,"+encodeURIComponent(JSON.stringify(manifest));
   document.head.appendChild(link);
+ }catch(e){}
 })();
 </script>
 <style>
@@ -49,7 +51,8 @@ header{padding:14px 16px 8px;display:flex;align-items:center;gap:12px;flex-wrap:
 h1{font-size:26px;margin:0;letter-spacing:.5px}
 h1 span{color:var(--orange)}
 .sub{color:var(--muted);font-size:14px;margin-top:2px}
-nav{display:flex;gap:8px;padding:8px 12px;flex-wrap:wrap}
+nav{display:flex;gap:8px;padding:8px 12px;flex-wrap:wrap;position:relative;z-index:10}
+button{pointer-events:auto;touch-action:manipulation;-webkit-user-select:none;user-select:none}
 nav button{flex:1 1 22%;min-height:56px;font-size:17px;font-weight:700;border-radius:12px;
   border:2px solid var(--line);background:var(--panel);color:var(--text);cursor:pointer}
 nav button.active{background:var(--orange);border-color:var(--orange);color:#16181a}
@@ -318,16 +321,55 @@ function studMarks(wallInches,spacing){
 }
 // MATH-END
 
-/* ================= STATE ================= */
+
+/* ================= SAFE HELPERS =================
+   NOTE: never name a global "history" (or name/status/length/top):
+   window.history is read-only, so "var history=[]" silently keeps the
+   browser History object and the next strict-mode assignment throws,
+   killing every button handler below it. That was the dead-buttons bug. */
 var $=function(id){return document.getElementById(id);};
-var ppi=parseFloat(localStorage.getItem("tapePPI")||"96");
+var store={
+  get:function(k){try{return localStorage.getItem(k);}catch(e){return null;}},
+  set:function(k,v){try{localStorage.setItem(k,v);}catch(e){}},
+  remove:function(k){try{localStorage.removeItem(k);}catch(e){}}
+};
+function safeInit(label,fn){try{fn();}catch(e){if(window.console&&console.warn)console.warn(label,e);}}
+function on(id,ev,fn){
+  safeInit("wire "+id,function(){
+    var el=$(id); if(!el)return;
+    el.addEventListener(ev,function(e){fn.call(el,e);});
+  });
+}
+function onEl(el,ev,fn){
+  if(!el)return;
+  el.addEventListener(ev,function(e){fn.call(el,e);});
+}
+function each(list,fn){Array.prototype.forEach.call(list||[],fn);}
+
+/* ================= TABS (wired first, cannot be killed by modules) ================= */
+safeInit("tabs",function(){
+  each(document.querySelectorAll("nav button"),function(btn){
+    btn.addEventListener("click",function(){
+      each(document.querySelectorAll("nav button"),function(b){b.classList.remove("active");});
+      each(document.querySelectorAll("section.tab"),function(sec){sec.classList.remove("active");});
+      btn.classList.add("active");
+      var panel=$("tab-"+btn.dataset.tab);
+      if(panel)panel.classList.add("active");
+      safeInit("drawRuler",function(){drawRuler();});
+      safeInit("drawTape",function(){drawTape();});
+    });
+  });
+});
+
+/* ================= STATE ================= */
+var ppi=parseFloat(store.get("tapePPI")||"96");
 if(!isFinite(ppi)||ppi<40||ppi>260)ppi=96;
 var snap=true;
 var ax=40,bx=40+3.375*ppi; /* start at one card width */
 var tapeInches=48, tapeOffset=0, tapeZoom=56, tapeLocked=false;
-var total=0, history=[];
-try{history=JSON.parse(localStorage.getItem("tapeHistory")||"[]");}catch(e){history=[];}
-total=parseFloat(localStorage.getItem("tapeTotal")||"0")||0;
+var totalInches=0, savedMeasurements=[];
+try{savedMeasurements=JSON.parse(store.get("tapeHistory")||"[]");if(!savedMeasurements||typeof savedMeasurements.length!=="number")savedMeasurements=[];}catch(e){savedMeasurements=[];}
+totalInches=parseFloat(store.get("tapeTotal")||"0")||0;
 
 function fmtAll(inches){
   return {
@@ -337,28 +379,27 @@ function fmtAll(inches){
   };
 }
 function persist(){
-  localStorage.setItem("tapePPI",String(ppi));
-  localStorage.setItem("tapeHistory",JSON.stringify(history));
-  localStorage.setItem("tapeTotal",String(total));
+  store.set("tapePPI",String(ppi));
+  store.set("tapeHistory",JSON.stringify(savedMeasurements));
+  store.set("tapeTotal",String(totalInches));
 }
 
-/* ================= TABS ================= */
-document.querySelectorAll("nav button").forEach(function(btn){
-  btn.addEventListener("click",function(){
-    document.querySelectorAll("nav button").forEach(function(b){b.classList.remove("active");});
-    document.querySelectorAll("section.tab").forEach(function(s){s.classList.remove("active");});
-    btn.classList.add("active");
-    $("tab-"+btn.dataset.tab).classList.add("active");
-    drawRuler();drawTape();
-  });
-});
-
 /* ================= MEASURE RULER ================= */
-var ruler=$("rulerCanvas"), rctx=ruler.getContext("2d");
+
+function stubCtx(){
+  var noop=function(){};
+  return {clearRect:noop,fillRect:noop,strokeRect:noop,beginPath:noop,moveTo:noop,
+    lineTo:noop,stroke:noop,fill:noop,fillText:noop,arc:noop,closePath:noop,
+    rect:noop,setTransform:noop};
+}
+function getCtx(canvas){
+  try{return canvas.getContext("2d")||stubCtx();}catch(e){return stubCtx();}
+}
+var ruler=$("rulerCanvas"), rctx=getCtx(ruler);
 function sizeCanvas(c){
   var r=c.getBoundingClientRect(), d=window.devicePixelRatio||1;
   c.width=Math.max(1,Math.round(r.width*d)); c.height=Math.max(1,Math.round(r.height*d));
-  c.getContext("2d").setTransform(d,0,0,d,0,0);
+  getCtx(c).setTransform(d,0,0,d,0,0);
   return {w:r.width,h:r.height};
 }
 function drawRuler(){
@@ -400,7 +441,7 @@ function positionHandles(){
 function snapX(x){return snap?Math.round(x/ppi*16)/16*ppi:x;}
 function dragHandle(el,setter){
   el.addEventListener("pointerdown",function(e){
-    e.preventDefault();el.setPointerCapture(e.pointerId);
+    e.preventDefault();try{el.setPointerCapture(e.pointerId);}catch(err){}
     var move=function(ev){
       var r=$("rulerWrap").getBoundingClientRect();
       setter(snapX(ev.clientX-r.left));positionHandles();
@@ -412,13 +453,13 @@ function dragHandle(el,setter){
 dragHandle($("handleA"),function(x){ax=x;});
 dragHandle($("handleB"),function(x){bx=x;});
 var tapNext="A";
-ruler.addEventListener("pointerdown",function(e){
+onEl(ruler,"pointerdown",function(e){
   var r=$("rulerWrap").getBoundingClientRect(),x=snapX(e.clientX-r.left);
   if(tapNext==="A"){ax=x;tapNext="B";}else{bx=x;tapNext="A";}
   positionHandles();
 });
-$("mZero").addEventListener("click",function(){ax=0;positionHandles();});
-$("mSnap").addEventListener("click",function(){
+on("mZero","click",function(){ax=0;positionHandles();});
+on("mSnap","click",function(){
   snap=!snap;this.textContent="SNAP 1/16: "+(snap?"ON":"OFF");
   if(snap){ax=snapX(ax);bx=snapX(bx);positionHandles();}
 });
@@ -429,19 +470,19 @@ function applyCalibration(save){
   $("ppiVal").textContent=ppi.toFixed(1);
   var card=$("cardOutline");
   card.style.width=(3.375*ppi)+"px";
-  $("calStatus").textContent=localStorage.getItem("tapePPI")
+  $("calStatus").textContent=store.get("tapePPI")
     ?"✓ Calibrated at "+ppi.toFixed(1)+" px/in — saved on this phone."
     :"Not calibrated yet — match the box to your card.";
   if(save)persist();
   drawRuler();
 }
-$("ppiSlider").addEventListener("input",function(){ppi=parseFloat(this.value);applyCalibration(true);});
-$("ppiMinus").addEventListener("click",function(){ppi=Math.max(55,ppi-0.5);applyCalibration(true);});
-$("ppiPlus").addEventListener("click",function(){ppi=Math.min(220,ppi+0.5);applyCalibration(true);});
-$("ppiReset").addEventListener("click",function(){ppi=96;localStorage.removeItem("tapePPI");applyCalibration(false);});
+on("ppiSlider","input",function(){ppi=parseFloat(this.value);applyCalibration(true);});
+on("ppiMinus","click",function(){ppi=Math.max(55,ppi-0.5);applyCalibration(true);});
+on("ppiPlus","click",function(){ppi=Math.min(220,ppi+0.5);applyCalibration(true);});
+on("ppiReset","click",function(){ppi=96;store.remove("tapePPI");applyCalibration(false);});
 
 /* ================= VIRTUAL TAPE ================= */
-var tape=$("tapeCanvas"),tctx=tape.getContext("2d");
+var tape=$("tapeCanvas"),tctx=getCtx(tape);
 function drawTape(){
   var s=sizeCanvas(tape),w=s.w,h=s.h;
   tctx.clearRect(0,0,w,h);
@@ -511,28 +552,28 @@ function setTape(inches,keepView){
   }
   drawTape();
 }
-$("tapeSlider").addEventListener("input",function(){if(!tapeLocked)setTape(parseFloat(this.value));else drawTape();});
-$("zoomSlider").addEventListener("input",function(){tapeZoom=parseFloat(this.value);setTape(tapeInches);});
-$("tLock").addEventListener("click",function(){
+on("tapeSlider","input",function(){if(!tapeLocked)setTape(parseFloat(this.value));else drawTape();});
+on("zoomSlider","input",function(){tapeZoom=parseFloat(this.value);setTape(tapeInches);});
+on("tLock","click",function(){
   tapeLocked=!tapeLocked;
   this.textContent=tapeLocked?"🔒 LOCKED":"🔓 LOCK";
   this.classList.toggle("locked",tapeLocked);
   drawTape();
 });
-document.querySelectorAll("#tapeJumps .chip").forEach(function(chip){
+each(document.querySelectorAll("#tapeJumps .chip"),function(chip){
   chip.addEventListener("click",function(){if(!tapeLocked)setTape(parseFloat(chip.dataset.in));});
 });
 /* drag hook to extend, drag body to scroll */
 (function(){
   var mode=null,lastX=0;
-  tape.addEventListener("pointerdown",function(e){
-    e.preventDefault();tape.setPointerCapture(e.pointerId);
+  onEl(tape,"pointerdown",function(e){
+    e.preventDefault();try{tape.setPointerCapture(e.pointerId);}catch(err){}
     var r=tape.getBoundingClientRect(),x=e.clientX-r.left;
     var endX=-tapeOffset*tapeZoom+tapeInches*tapeZoom;
     mode=(!tapeLocked&&Math.abs(x-endX)<44)?"hook":"scroll";
     lastX=x;
   });
-  tape.addEventListener("pointermove",function(e){
+  onEl(tape,"pointermove",function(e){
     if(!mode)return;
     var r=tape.getBoundingClientRect(),x=e.clientX-r.left;
     if(mode==="hook"){
@@ -544,38 +585,38 @@ document.querySelectorAll("#tapeJumps .chip").forEach(function(chip){
     lastX=x;
   });
   var end=function(){mode=null;};
-  tape.addEventListener("pointerup",end);tape.addEventListener("pointercancel",end);
+  onEl(tape,"pointerup",end);onEl(tape,"pointercancel",end);
 })();
 
 /* ================= HISTORY / TOTAL ================= */
 function renderHistory(){
-  $("runningTotal").textContent="Total: "+formatImperial(total)+"  ("+total.toFixed(2)+" in)";
+  $("runningTotal").textContent="Total: "+formatImperial(totalInches)+"  ("+totalInches.toFixed(2)+" in)";
   var ul=$("historyList");ul.innerHTML="";
-  $("historyEmpty").style.display=history.length?"none":"block";
-  history.slice().reverse().forEach(function(item,revIdx){
-    var idx=history.length-1-revIdx;
+  $("historyEmpty").style.display=savedMeasurements.length?"none":"block";
+  savedMeasurements.slice().reverse().forEach(function(item,revIdx){
+    var idx=savedMeasurements.length-1-revIdx;
     var li=document.createElement("li");
     var span=document.createElement("span");
     span.textContent=(item.sign<0?"− ":"+ ")+formatImperial(item.inches)+"  •  "+item.label;
     var del=document.createElement("button");del.textContent="✕";del.setAttribute("aria-label","Delete");
-    del.addEventListener("click",function(){history.splice(idx,1);persist();renderHistory();});
+    del.addEventListener("click",function(){savedMeasurements.splice(idx,1);persist();renderHistory();});
     li.appendChild(span);li.appendChild(del);ul.appendChild(li);
   });
 }
 function addToTotal(inches,sign,label,saveOnly){
-  if(!saveOnly)total+=sign*inches;
-  history.unshift({inches:inches,sign:saveOnly?1:sign,label:label,at:Date.now()});
-  history=history.slice(0,100);
+  if(!saveOnly)totalInches+=sign*inches;
+  savedMeasurements.unshift({inches:inches,sign:saveOnly?1:sign,label:label,at:Date.now()});
+  savedMeasurements=savedMeasurements.slice(0,100);
   persist();renderHistory();
 }
-$("mAdd").addEventListener("click",function(){addToTotal(measureInches(),1,"Measure");});
-$("mSubtract").addEventListener("click",function(){addToTotal(measureInches(),-1,"Measure");});
-$("mSave").addEventListener("click",function(){addToTotal(measureInches(),1,"Saved",true);});
-$("tAdd").addEventListener("click",function(){addToTotal(tapeInches,1,"Tape");});
-$("tSubtract").addEventListener("click",function(){addToTotal(tapeInches,-1,"Tape");});
-$("tSave").addEventListener("click",function(){addToTotal(tapeInches,1,"Saved tape",true);});
-$("clearTotal").addEventListener("click",function(){total=0;persist();renderHistory();});
-$("clearHistory").addEventListener("click",function(){history=[];persist();renderHistory();});
+on("mAdd","click",function(){addToTotal(measureInches(),1,"Measure");});
+on("mSubtract","click",function(){addToTotal(measureInches(),-1,"Measure");});
+on("mSave","click",function(){addToTotal(measureInches(),1,"Saved",true);});
+on("tAdd","click",function(){addToTotal(tapeInches,1,"Tape");});
+on("tSubtract","click",function(){addToTotal(tapeInches,-1,"Tape");});
+on("tSave","click",function(){addToTotal(tapeInches,1,"Saved tape",true);});
+on("clearTotal","click",function(){totalInches=0;persist();renderHistory();});
+on("clearHistory","click",function(){savedMeasurements=[];persist();renderHistory();});
 
 /* ================= CONVERTER ================= */
 var convInches=67.5;
@@ -592,17 +633,17 @@ function showConversion(inches){
   $("cFeet").value=feet;$("cInches").value=Math.floor(rem);
   $("cFrac").value=String(round16(rem-Math.floor(rem)));
 }
-$("cFromImperial").addEventListener("click",function(){
+on("cFromImperial","click",function(){
   var inches=(parseFloat($("cFeet").value)||0)*12+(parseFloat($("cInches").value)||0)+parseFloat($("cFrac").value);
   showConversion(inches);
 });
-$("cFromDecimal").addEventListener("click",function(){showConversion(parseFloat($("cDecimal").value)||0);});
-$("cFromMetric").addEventListener("click",function(){showConversion(cmToInches(parseFloat($("cCm").value)||0));});
-$("cAdd").addEventListener("click",function(){addToTotal(convInches,1,"Convert");});
-$("cSave").addEventListener("click",function(){addToTotal(convInches,1,"Saved convert",true);});
+on("cFromDecimal","click",function(){showConversion(parseFloat($("cDecimal").value)||0);});
+on("cFromMetric","click",function(){showConversion(cmToInches(parseFloat($("cCm").value)||0));});
+on("cAdd","click",function(){addToTotal(convInches,1,"Convert");});
+on("cSave","click",function(){addToTotal(convInches,1,"Saved convert",true);});
 
 /* ================= MARKS ================= */
-$("studBtn").addEventListener("click",function(){
+on("studBtn","click",function(){
   var wall=(parseFloat($("wallFt").value)||0)*12;
   var spacing=parseFloat($("studSpacing").value);
   var marks=studMarks(wall,spacing);
@@ -622,16 +663,16 @@ var slumps=[
   [7,"Very wet — segregation risk. Verify design / admixture."],
   [8,"Too wet for most work — likely reject unless SCC/flowable spec."]
 ];
-slumps.forEach(function(pair){
+safeInit("slump chips",function(){slumps.forEach(function(pair){
   var b=document.createElement("button");b.className="chip";b.textContent=pair[0]+"″";
   b.addEventListener("click",function(){
-    document.querySelectorAll("#slumpChips .chip").forEach(function(c){c.classList.remove("active");});
+    each(document.querySelectorAll("#slumpChips .chip"),function(c){c.classList.remove("active");});
     b.classList.add("active");
     $("slumpOut").innerHTML="<b>"+pair[0]+"&Prime; slump</b> = "+inchesToCm(pair[0]).toFixed(1)+" cm — "+pair[1];
   });
   $("slumpChips").appendChild(b);
-});
-$("bfBtn").addEventListener("click",function(){
+});});
+on("bfBtn","click",function(){
   var bf=boardFeet(parseFloat($("bfThick").value)||0,parseFloat($("bfWidth").value)||0,
     parseFloat($("bfLength").value)||0,parseFloat($("bfQty").value)||1);
   $("bfOut").textContent=bf.toFixed(2)+" bd ft";
@@ -640,14 +681,14 @@ $("bfBtn").addEventListener("click",function(){
 });
 
 /* ================= INIT ================= */
-window.addEventListener("resize",function(){drawRuler();drawTape();});
-window.addEventListener("orientationchange",function(){setTimeout(function(){drawRuler();drawTape();},250);});
-applyCalibration(false);
-setTape(48);
-showConversion(67.5);
-renderHistory();
-$("studBtn").click();
-$("bfBtn").click();
+window.addEventListener("resize",function(){safeInit("resize ruler",drawRuler);safeInit("resize tape",drawTape);});
+window.addEventListener("orientationchange",function(){setTimeout(function(){safeInit("rotate ruler",drawRuler);safeInit("rotate tape",drawTape);},250);});
+safeInit("calibration",function(){applyCalibration(false);});
+safeInit("tape init",function(){setTape(48);});
+safeInit("converter init",function(){showConversion(67.5);});
+safeInit("history init",function(){renderHistory();});
+safeInit("stud init",function(){$("studBtn").click();});
+safeInit("board feet init",function(){$("bfBtn").click();});
 </script>
 </body>
 </html>
