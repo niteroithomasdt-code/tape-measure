@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#171a1d">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="TapeMeasure">
+<meta name="description" content="Standalone tape measure: calibrated on-screen ruler, 100-ft virtual tape, converter, stud marks and board feet.">
+<title>Tape Measure</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%23171a1d'/%3E%3Crect x='10' y='35' width='80' height='30' rx='6' fill='%23f5c518'/%3E%3Cpath d='M20 35v14M35 35v10M50 35v14M65 35v10M80 35v14' stroke='%23171a1d' stroke-width='4'/%3E%3C/svg%3E">
+<script>
+/* Inline PWA manifest (data URI) so this stays a single file. */
+(function(){
+  var manifest={
+    name:"Tape Measure", short_name:"TapeMeasure",
+    display:"standalone", orientation:"any",
+    background_color:"#171a1d", theme_color:"#171a1d",
+    start_url:".", scope:".",
+    icons:[{src:"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='90' fill='%23171a1d'/%3E%3Crect x='46' y='176' width='420' height='160' rx='24' fill='%23f5c518'/%3E%3Cpath d='M110 176v76M190 176v52M270 176v76M350 176v52M430 176v76' stroke='%23171a1d' stroke-width='18'/%3E%3C/svg%3E",sizes:"512x512",type:"image/svg+xml",purpose:"any"}]
+  };
+  var link=document.createElement("link");
+  link.rel="manifest";
+  link.href="data:application/manifest+json,"+encodeURIComponent(JSON.stringify(manifest));
+  document.head.appendChild(link);
+})();
+</script>
+<style>
+:root{
+  --bg:#171a1d; --panel:#22272c; --panel2:#2b3138; --line:#3a424b;
+  --text:#f2f4f6; --muted:#aeb8c2; --orange:#ff7a1a; --yellow:#f5c518;
+  --green:#37c978; --red:#ff5252; --tape:#f7d54d; --ink:#191c1f;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0;background:var(--bg);color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  min-height:100vh;min-height:100dvh;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  touch-action:manipulation;
+}
+header{padding:14px 16px 8px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.logo{width:52px;height:52px;border-radius:12px;background:var(--tape);position:relative;flex:0 0 auto}
+.logo:before{content:"";position:absolute;left:6px;right:6px;top:18px;height:16px;
+  background:repeating-linear-gradient(90deg,var(--ink) 0 3px,transparent 3px 12px)}
+h1{font-size:26px;margin:0;letter-spacing:.5px}
+h1 span{color:var(--orange)}
+.sub{color:var(--muted);font-size:14px;margin-top:2px}
+nav{display:flex;gap:8px;padding:8px 12px;flex-wrap:wrap}
+nav button{flex:1 1 22%;min-height:56px;font-size:17px;font-weight:700;border-radius:12px;
+  border:2px solid var(--line);background:var(--panel);color:var(--text);cursor:pointer}
+nav button.active{background:var(--orange);border-color:var(--orange);color:#16181a}
+main{padding:6px 12px 28px;max-width:1100px;margin:0 auto}
+section.tab{display:none}
+section.tab.active{display:block}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin:12px 0}
+.card h2{margin:0 0 8px;font-size:20px}
+.card p{color:var(--muted);line-height:1.45;margin:6px 0}
+.readout{font-size:44px;font-weight:800;text-align:center;color:var(--yellow);line-height:1.1;
+  font-variant-numeric:tabular-nums;word-break:break-word}
+.readout2{text-align:center;font-size:19px;color:var(--text);margin-top:6px;font-variant-numeric:tabular-nums}
+.readout3{text-align:center;font-size:16px;color:var(--muted);margin-top:4px;font-variant-numeric:tabular-nums}
+.btnrow{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+button.big{flex:1 1 30%;min-height:60px;font-size:18px;font-weight:800;border-radius:14px;border:0;
+  background:var(--orange);color:#16181a;cursor:pointer;padding:10px}
+button.big.alt{background:var(--panel2);color:var(--text);border:2px solid var(--line)}
+button.big.good{background:var(--green);color:#10140f}
+button.big:disabled{opacity:.45}
+button.big.locked{background:var(--red);color:#fff}
+label{display:block;font-size:15px;color:var(--muted);margin:12px 0 6px;font-weight:700}
+input[type=number],input[type=text],select{
+  width:100%;min-height:56px;font-size:20px;border-radius:12px;border:2px solid var(--line);
+  background:#14171a;color:var(--text);padding:10px 12px;-webkit-appearance:none;appearance:none}
+input[type=range]{width:100%;height:48px;accent-color:var(--orange)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+@media(max-width:560px){.grid3{grid-template-columns:1fr 1fr}.readout{font-size:36px}}
+#rulerWrap{position:relative;background:#101214;border:2px solid var(--line);border-radius:14px;overflow:hidden;touch-action:none}
+#rulerCanvas{display:block;width:100%;height:190px}
+.handle{position:absolute;top:0;width:54px;height:100%;margin-left:-27px;cursor:ew-resize;touch-action:none;z-index:3}
+.handle .line{position:absolute;left:50%;top:0;bottom:0;width:4px;margin-left:-2px;background:var(--orange)}
+.handle .knob{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);width:46px;height:46px;border-radius:50%;
+  background:var(--orange);color:#16181a;font-weight:900;font-size:20px;display:flex;align-items:center;justify-content:center;
+  border:3px solid #fff3;box-shadow:0 4px 14px #000a}
+#handleB .line{background:var(--green)} #handleB .knob{background:var(--green)}
+#cardOutline{height:120px;border:4px dashed var(--yellow);border-radius:14px;margin:14px auto;max-width:100%;
+  display:flex;align-items:center;justify-content:center;color:var(--yellow);font-weight:800;text-align:center;padding:8px}
+#tapeWrap{position:relative;background:#101214;border:2px solid var(--line);border-radius:14px;overflow:hidden;touch-action:none}
+#tapeCanvas{display:block;width:100%;height:210px}
+.chiprow{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.chip{min-height:52px;padding:10px 16px;font-size:17px;font-weight:800;border-radius:999px;border:2px solid var(--line);
+  background:var(--panel2);color:var(--text);cursor:pointer}
+.chip.active{background:var(--yellow);color:#16181a;border-color:var(--yellow)}
+ul.history{list-style:none;margin:10px 0;padding:0}
+ul.history li{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#14171a;
+  border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:8px 0;font-size:17px;font-variant-numeric:tabular-nums}
+ul.history button{min-width:52px;min-height:48px;border-radius:10px;border:0;background:var(--panel2);color:var(--red);
+  font-size:20px;font-weight:900;cursor:pointer}
+.total{font-size:24px;font-weight:800;color:var(--yellow);text-align:center;margin-top:10px}
+.marks{font-size:17px;line-height:1.7;font-variant-numeric:tabular-nums;word-break:break-word}
+.note{background:#2a2113;border:1px solid #6b5216;color:#ffd97a;border-radius:12px;padding:12px 14px;line-height:1.45}
+footer{color:var(--muted);text-align:center;padding:18px;font-size:14px}
+@media(orientation:landscape) and (max-height:500px){
+  #rulerCanvas{height:150px}#tapeCanvas{height:160px}.readout{font-size:34px}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo" aria-hidden="true"></div>
+  <div>
+    <h1>TAPE <span>MEASURE</span></h1>
+    <div class="sub">Calibrated screen ruler &bull; 100-ft virtual tape &bull; converter</div>
+  </div>
+</header>
+
+<nav>
+  <button data-tab="measure" class="active">📏 Measure</button>
+  <button data-tab="tape">🎗️ Tape</button>
+  <button data-tab="convert">🔁 Convert</button>
+  <button data-tab="marks">🧱 Marks</button>
+</nav>
+
+<main>
+<!-- ============ MEASURE ============ -->
+<section id="tab-measure" class="tab active">
+  <div class="card">
+    <div class="readout" id="mReadout">0&Prime;</div>
+    <div class="readout2" id="mDecimal">0.00 in</div>
+    <div class="readout3" id="mMetric">0.0 cm &bull; 0 mm</div>
+    <p style="text-align:center">Drag the <b style="color:var(--orange)">A</b> and <b style="color:var(--green)">B</b> handles, or tap two points on the ruler.</p>
+    <div id="rulerWrap">
+      <canvas id="rulerCanvas"></canvas>
+      <div class="handle" id="handleA"><div class="line"></div><div class="knob">A</div></div>
+      <div class="handle" id="handleB"><div class="line"></div><div class="knob">B</div></div>
+    </div>
+    <div class="btnrow">
+      <button class="big good" id="mAdd">＋ ADD</button>
+      <button class="big alt" id="mSubtract">－ SUBTRACT</button>
+      <button class="big alt" id="mSave">★ SAVE</button>
+    </div>
+    <div class="btnrow">
+      <button class="big alt" id="mZero">ZERO AT A</button>
+      <button class="big alt" id="mSnap">SNAP 1/16: ON</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>🎯 Calibrate — make the ruler true size</h2>
+    <p>Hold a credit / debit card flat against the screen. Move the slider until the dashed box is exactly the width of your card (a card is 3.375&Prime; wide). Then the on-screen ruler measures real inches. Calibration is saved on this phone.</p>
+    <div id="cardOutline">CREDIT CARD<br>3.375&Prime; wide</div>
+    <label for="ppiSlider">Screen size: <span id="ppiVal"></span> px per inch</label>
+    <input type="range" id="ppiSlider" min="55" max="220" step="0.5">
+    <div class="btnrow">
+      <button class="big alt" id="ppiMinus">－ FINE</button>
+      <button class="big alt" id="ppiPlus">＋ FINE</button>
+      <button class="big alt" id="ppiReset">RESET</button>
+    </div>
+    <p id="calStatus"></p>
+  </div>
+</section>
+
+<!-- ============ TAPE ============ -->
+<section id="tab-tape" class="tab">
+  <div class="card">
+    <div class="readout" id="tReadout">0&prime; 0&Prime;</div>
+    <div class="readout2" id="tDecimal">0.00 in</div>
+    <div class="readout3" id="tMetric">0.0 cm &bull; 0.000 m</div>
+    <p style="text-align:center">Drag the orange hook to pull the tape out (up to 100 ft). Drag the tape body to scroll. Pinch-free zoom below.</p>
+    <div id="tapeWrap"><canvas id="tapeCanvas"></canvas></div>
+    <label for="tapeSlider">Pull tape: <span id="tapeSliderVal"></span></label>
+    <input type="range" id="tapeSlider" min="0" max="1200" step="0.0625" value="48">
+    <label for="zoomSlider">Tape zoom</label>
+    <input type="range" id="zoomSlider" min="14" max="140" step="2" value="56">
+    <div class="btnrow">
+      <button class="big" id="tLock">🔓 LOCK</button>
+      <button class="big good" id="tAdd">＋ ADD</button>
+      <button class="big alt" id="tSubtract">－ SUBTRACT</button>
+      <button class="big alt" id="tSave">★ SAVE</button>
+    </div>
+    <div class="chiprow" id="tapeJumps">
+      <button class="chip" data-in="12">1 ft</button>
+      <button class="chip" data-in="48">4 ft</button>
+      <button class="chip" data-in="96">8 ft</button>
+      <button class="chip" data-in="120">10 ft</button>
+      <button class="chip" data-in="192">16 ft</button>
+      <button class="chip" data-in="300">25 ft</button>
+      <button class="chip" data-in="600">50 ft</button>
+      <button class="chip" data-in="1200">100 ft</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ CONVERT ============ -->
+<section id="tab-convert" class="tab">
+  <div class="card">
+    <h2>Feet / inches / fraction</h2>
+    <div class="grid3">
+      <div><label for="cFeet">Feet</label><input type="number" id="cFeet" inputmode="decimal" value="5"></div>
+      <div><label for="cInches">Inches</label><input type="number" id="cInches" inputmode="decimal" value="7"></div>
+      <div><label for="cFrac">Fraction</label>
+        <select id="cFrac">
+          <option value="0">0</option><option value="0.0625">1/16</option><option value="0.125">1/8</option>
+          <option value="0.1875">3/16</option><option value="0.25">1/4</option><option value="0.3125">5/16</option>
+          <option value="0.375">3/8</option><option value="0.4375">7/16</option><option value="0.5" selected>1/2</option>
+          <option value="0.5625">9/16</option><option value="0.625">5/8</option><option value="0.6875">11/16</option>
+          <option value="0.75">3/4</option><option value="0.8125">13/16</option><option value="0.875">7/8</option>
+          <option value="0.9375">15/16</option>
+        </select></div>
+    </div>
+    <div class="btnrow"><button class="big" id="cFromImperial">CONVERT ↓</button></div>
+    <div class="grid">
+      <div><label for="cDecimal">Decimal inches</label><input type="number" id="cDecimal" inputmode="decimal" step="any"></div>
+      <div><label for="cCm">Centimeters</label><input type="number" id="cCm" inputmode="decimal" step="any"></div>
+      <div><label for="cMm">Millimeters</label><input type="number" id="cMm" inputmode="decimal" step="any"></div>
+      <div><label for="cMeters">Meters</label><input type="number" id="cMeters" inputmode="decimal" step="any"></div>
+    </div>
+    <div class="btnrow">
+      <button class="big alt" id="cFromDecimal">FROM DECIMAL</button>
+      <button class="big alt" id="cFromMetric">FROM CM</button>
+    </div>
+    <div class="readout" id="cReadout" style="margin-top:16px">—</div>
+    <div class="readout2" id="cReadout2"></div>
+    <div class="btnrow">
+      <button class="big good" id="cAdd">＋ ADD TO TOTAL</button>
+      <button class="big alt" id="cSave">★ SAVE</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ MARKS ============ -->
+<section id="tab-marks" class="tab">
+  <div class="card">
+    <h2>🧱 Stud spacing marks</h2>
+    <div class="grid">
+      <div><label for="wallFt">Wall length (ft)</label><input type="number" id="wallFt" inputmode="decimal" value="12"></div>
+      <div><label for="studSpacing">Spacing</label>
+        <select id="studSpacing"><option value="16" selected>16&Prime; on center</option><option value="24">24&Prime; on center</option><option value="12">12&Prime; on center</option></select></div>
+    </div>
+    <div class="btnrow"><button class="big" id="studBtn">SHOW MARKS</button></div>
+    <p class="marks" id="studOut"></p>
+  </div>
+
+  <div class="card">
+    <h2>🪣 Slump quick check</h2>
+    <p>Tap a slump — what it means on the job.</p>
+    <div class="chiprow" id="slumpChips"></div>
+    <p class="marks" id="slumpOut">Pick a slump above.</p>
+  </div>
+
+  <div class="card">
+    <h2>🪵 Board feet calculator</h2>
+    <div class="grid">
+      <div><label for="bfThick">Thickness (in)</label><input type="number" id="bfThick" inputmode="decimal" value="2"></div>
+      <div><label for="bfWidth">Width (in)</label><input type="number" id="bfWidth" inputmode="decimal" value="6"></div>
+      <div><label for="bfLength">Length (ft)</label><input type="number" id="bfLength" inputmode="decimal" value="8"></div>
+      <div><label for="bfQty">Quantity</label><input type="number" id="bfQty" inputmode="numeric" value="1"></div>
+    </div>
+    <div class="btnrow"><button class="big" id="bfBtn">CALCULATE</button></div>
+    <div class="readout" id="bfOut">—</div>
+    <div class="readout2" id="bfOut2"></div>
+  </div>
+</section>
+
+<!-- ============ HISTORY / TOTAL (shared) ============ -->
+<div class="card">
+  <h2>🧮 Running total &amp; saved measurements</h2>
+  <div class="total" id="runningTotal">Total: 0&Prime;</div>
+  <ul class="history" id="historyList"></ul>
+  <p id="historyEmpty">Nothing saved yet. Measure something and tap ADD or SAVE.</p>
+  <div class="btnrow">
+    <button class="big alt" id="clearTotal">CLEAR TOTAL</button>
+    <button class="big alt" id="clearHistory">CLEAR LIST</button>
+  </div>
+</div>
+
+<div class="note">📱 Install: Android Chrome menu &rarr; <b>Add to Home screen</b>. iPhone Safari Share &rarr; <b>Add to Home Screen</b>. Works offline after first open in most browsers; calibration and history stay on this phone.</div>
+</main>
+<footer>Tape Measure &bull; standalone &bull; fractions to 1/16&Prime;</footer>
+
+<script>
+"use strict";
+/* ================= MATH (pure, tested) ================= */
+// MATH-START
+function gcd(a,b){a=Math.abs(a);b=Math.abs(b);while(b){var t=a%b;a=b;b=t;}return a||1;}
+function round16(inches){return Math.round(inches*16)/16;}
+function fractionString(fracInches){
+  var sixteenths=Math.round(fracInches*16);
+  if(sixteenths===0)return "";
+  if(sixteenths===16)return "1";
+  var g=gcd(sixteenths,16);
+  return (sixteenths/g)+"/"+(16/g);
+}
+function formatImperial(totalInches){
+  var sign=totalInches<0?"-":"";
+  var abs=Math.abs(round16(totalInches));
+  var feet=Math.floor(abs/12);
+  var rem=abs-feet*12;
+  var whole=Math.floor(rem);
+  var frac=rem-whole;
+  if(Math.round(frac*16)===16){whole+=1;frac=0;}
+  if(whole===12){feet+=1;whole=0;}
+  var fs=fractionString(frac);
+  var inchPart=(whole>0||fs==="")?String(whole):"";
+  if(fs&&fs!=="1")inchPart+=(inchPart?" ":"")+fs;
+  if(fs==="1")inchPart=String(whole+1);
+  if(feet>0)return sign+feet+"' "+inchPart+'"';
+  return sign+inchPart+'"';
+}
+function inchesToCm(i){return i*2.54;}
+function cmToInches(cm){return cm/2.54;}
+function boardFeet(thickIn,widthIn,lengthFt,qty){return thickIn*widthIn*lengthFt*(qty||1)/12;}
+function studMarks(wallInches,spacing){
+  var marks=[];for(var x=spacing;x<wallInches;x+=spacing)marks.push(x);return marks;
+}
+// MATH-END
+
+/* ================= STATE ================= */
+var $=function(id){return document.getElementById(id);};
+var ppi=parseFloat(localStorage.getItem("tapePPI")||"96");
+if(!isFinite(ppi)||ppi<40||ppi>260)ppi=96;
+var snap=true;
+var ax=40,bx=40+3.375*ppi; /* start at one card width */
+var tapeInches=48, tapeOffset=0, tapeZoom=56, tapeLocked=false;
+var total=0, history=[];
+try{history=JSON.parse(localStorage.getItem("tapeHistory")||"[]");}catch(e){history=[];}
+total=parseFloat(localStorage.getItem("tapeTotal")||"0")||0;
+
+function fmtAll(inches){
+  return {
+    imperial:formatImperial(inches),
+    decimal:inches.toFixed(2)+" in",
+    metric:inchesToCm(inches).toFixed(1)+" cm • "+Math.round(inchesToCm(inches)*10)+" mm"
+  };
+}
+function persist(){
+  localStorage.setItem("tapePPI",String(ppi));
+  localStorage.setItem("tapeHistory",JSON.stringify(history));
+  localStorage.setItem("tapeTotal",String(total));
+}
+
+/* ================= TABS ================= */
+document.querySelectorAll("nav button").forEach(function(btn){
+  btn.addEventListener("click",function(){
+    document.querySelectorAll("nav button").forEach(function(b){b.classList.remove("active");});
+    document.querySelectorAll("section.tab").forEach(function(s){s.classList.remove("active");});
+    btn.classList.add("active");
+    $("tab-"+btn.dataset.tab).classList.add("active");
+    drawRuler();drawTape();
+  });
+});
+
+/* ================= MEASURE RULER ================= */
+var ruler=$("rulerCanvas"), rctx=ruler.getContext("2d");
+function sizeCanvas(c){
+  var r=c.getBoundingClientRect(), d=window.devicePixelRatio||1;
+  c.width=Math.max(1,Math.round(r.width*d)); c.height=Math.max(1,Math.round(r.height*d));
+  c.getContext("2d").setTransform(d,0,0,d,0,0);
+  return {w:r.width,h:r.height};
+}
+function drawRuler(){
+  var s=sizeCanvas(ruler),w=s.w,h=s.h;
+  rctx.clearRect(0,0,w,h);
+  rctx.fillStyle="#f7d54d";rctx.fillRect(0,18,w,86);
+  rctx.fillStyle="#191c1f";rctx.strokeStyle="#191c1f";
+  var startIn=Math.floor(0), endIn=Math.ceil(w/ppi)+1;
+  rctx.font="bold 15px sans-serif";rctx.textAlign="center";
+  for(var i16=startIn*16;i16<=endIn*16;i16++){
+    var inch=i16/16,x=inch*ppi;if(x<0||x>w)continue;
+    var len=14;
+    if(i16%16===0)len=52;else if(i16%8===0)len=38;else if(i16%4===0)len=28;else if(i16%2===0)len=20;
+    rctx.beginPath();rctx.lineWidth=i16%16===0?3:2;
+    rctx.moveTo(x,18);rctx.lineTo(x,18+len);rctx.stroke();
+    if(i16%16===0&&inch>0)rctx.fillText(String(inch),x,96);
+  }
+  /* cm row */
+  rctx.fillStyle="#2b3138";rctx.fillRect(0,112,w,34);
+  rctx.fillStyle="#f2f4f6";rctx.strokeStyle="#f2f4f6";rctx.font="bold 12px sans-serif";
+  var cmPx=ppi/2.54;
+  for(var cm=0;cm*cmPx<=w;cm++){
+    var cx=cm*cmPx,len2=cm%5===0?18:10;
+    rctx.beginPath();rctx.moveTo(cx,112);rctx.lineTo(cx,112+len2);rctx.stroke();
+    if(cm%5===0&&cm>0)rctx.fillText(cm+"cm",cx,142);
+  }
+  positionHandles();
+}
+function measureInches(){return Math.abs(bx-ax)/ppi;}
+function positionHandles(){
+  var wrap=$("rulerWrap"),max=wrap.clientWidth;
+  ax=Math.max(0,Math.min(max,ax));bx=Math.max(0,Math.min(max,bx));
+  $("handleA").style.left=ax+"px";$("handleB").style.left=bx+"px";
+  var f=fmtAll(measureInches());
+  $("mReadout").textContent=f.imperial;
+  $("mDecimal").textContent=f.decimal;
+  $("mMetric").textContent=f.metric;
+}
+function snapX(x){return snap?Math.round(x/ppi*16)/16*ppi:x;}
+function dragHandle(el,setter){
+  el.addEventListener("pointerdown",function(e){
+    e.preventDefault();el.setPointerCapture(e.pointerId);
+    var move=function(ev){
+      var r=$("rulerWrap").getBoundingClientRect();
+      setter(snapX(ev.clientX-r.left));positionHandles();
+    };
+    var up=function(){el.removeEventListener("pointermove",move);el.removeEventListener("pointerup",up);};
+    el.addEventListener("pointermove",move);el.addEventListener("pointerup",up);
+  });
+}
+dragHandle($("handleA"),function(x){ax=x;});
+dragHandle($("handleB"),function(x){bx=x;});
+var tapNext="A";
+ruler.addEventListener("pointerdown",function(e){
+  var r=$("rulerWrap").getBoundingClientRect(),x=snapX(e.clientX-r.left);
+  if(tapNext==="A"){ax=x;tapNext="B";}else{bx=x;tapNext="A";}
+  positionHandles();
+});
+$("mZero").addEventListener("click",function(){ax=0;positionHandles();});
+$("mSnap").addEventListener("click",function(){
+  snap=!snap;this.textContent="SNAP 1/16: "+(snap?"ON":"OFF");
+  if(snap){ax=snapX(ax);bx=snapX(bx);positionHandles();}
+});
+
+/* calibration */
+function applyCalibration(save){
+  $("ppiSlider").value=ppi;
+  $("ppiVal").textContent=ppi.toFixed(1);
+  var card=$("cardOutline");
+  card.style.width=(3.375*ppi)+"px";
+  $("calStatus").textContent=localStorage.getItem("tapePPI")
+    ?"✓ Calibrated at "+ppi.toFixed(1)+" px/in — saved on this phone."
+    :"Not calibrated yet — match the box to your card.";
+  if(save)persist();
+  drawRuler();
+}
+$("ppiSlider").addEventListener("input",function(){ppi=parseFloat(this.value);applyCalibration(true);});
+$("ppiMinus").addEventListener("click",function(){ppi=Math.max(55,ppi-0.5);applyCalibration(true);});
+$("ppiPlus").addEventListener("click",function(){ppi=Math.min(220,ppi+0.5);applyCalibration(true);});
+$("ppiReset").addEventListener("click",function(){ppi=96;localStorage.removeItem("tapePPI");applyCalibration(false);});
+
+/* ================= VIRTUAL TAPE ================= */
+var tape=$("tapeCanvas"),tctx=tape.getContext("2d");
+function drawTape(){
+  var s=sizeCanvas(tape),w=s.w,h=s.h;
+  tctx.clearRect(0,0,w,h);
+  var tapeY=34,tapeH=92;
+  /* extended tape body */
+  var startX=-tapeOffset*tapeZoom;
+  var endX=startX+tapeInches*tapeZoom;
+  tctx.fillStyle="#3a2c07";tctx.fillRect(0,tapeY,w,tapeH);
+  tctx.fillStyle="#f7d54d";
+  tctx.fillRect(Math.max(0,startX),tapeY,Math.min(w,endX)-Math.max(0,startX),tapeH);
+  /* case at zero */
+  if(startX>-90&&startX<w){
+    tctx.fillStyle="#22272c";tctx.strokeStyle="#ff7a1a";tctx.lineWidth=4;
+    tctx.beginPath();
+    if(tctx.roundRect)tctx.roundRect(startX-78,tapeY-16,84,tapeH+32,16);
+    else tctx.rect(startX-78,tapeY-16,84,tapeH+32);
+    tctx.fill();tctx.stroke();
+    tctx.fillStyle="#ff7a1a";tctx.font="bold 15px sans-serif";tctx.textAlign="center";
+    tctx.fillText("TAPE",startX-36,tapeY+44);
+  }
+  /* ticks */
+  var firstIn=Math.max(0,Math.floor(tapeOffset)-1);
+  var lastIn=Math.min(1200,Math.ceil(tapeOffset+w/tapeZoom)+1);
+  tctx.fillStyle="#191c1f";tctx.strokeStyle="#191c1f";tctx.textAlign="center";
+  for(var i16=firstIn*16;i16<=lastIn*16;i16++){
+    var inch=i16/16,x=startX+inch*tapeZoom;
+    if(x<0||x>w||inch>tapeInches)continue;
+    var len=12;
+    if(i16%192===0)len=62;else if(i16%16===0)len=44;else if(i16%8===0)len=32;
+    else if(i16%4===0)len=24;else if(i16%2===0)len=17;
+    tctx.beginPath();tctx.lineWidth=i16%16===0?3:2;
+    tctx.moveTo(x,tapeY);tctx.lineTo(x,tapeY+len);tctx.stroke();
+    if(i16%192===0&&inch>0){
+      tctx.font="bold 20px sans-serif";tctx.fillText((inch/12)+"′",x,tapeY+86);
+    }else if(i16%16===0&&tapeZoom>=34){
+      tctx.font="bold 14px sans-serif";tctx.fillText(String(inch%12),x,tapeY+82);
+    }
+    /* red stud diamond every 16 */
+    if(inch>0&&inch%16===0){
+      tctx.fillStyle="#d92323";tctx.beginPath();
+      tctx.moveTo(x,tapeY+tapeH-4);tctx.lineTo(x+7,tapeY+tapeH-13);
+      tctx.lineTo(x,tapeY+tapeH-22);tctx.lineTo(x-7,tapeY+tapeH-13);tctx.closePath();tctx.fill();
+      tctx.fillStyle="#191c1f";
+    }
+  }
+  /* hook at end */
+  if(endX>=-20&&endX<=w+20){
+    tctx.fillStyle="#c7ced6";tctx.strokeStyle="#191c1f";tctx.lineWidth=3;
+    tctx.fillRect(endX-4,tapeY-14,10,tapeH+28);tctx.strokeRect(endX-4,tapeY-14,10,tapeH+28);
+    tctx.fillStyle="#ff7a1a";tctx.beginPath();
+    tctx.arc(endX,tapeY+tapeH+34,22,0,Math.PI*2);tctx.fill();
+    tctx.fillStyle="#16181a";tctx.font="bold 20px sans-serif";tctx.textAlign="center";
+    tctx.fillText(tapeLocked?"🔒":"↔",endX,tapeY+tapeH+41);
+  }
+  var f=fmtAll(tapeInches);
+  $("tReadout").textContent=f.imperial;
+  $("tDecimal").textContent=f.decimal+"  •  "+(tapeInches/12).toFixed(3)+" ft";
+  $("tMetric").textContent=inchesToCm(tapeInches).toFixed(1)+" cm • "+(inchesToCm(tapeInches)/100).toFixed(3)+" m";
+  $("tapeSlider").value=tapeInches;
+  $("tapeSliderVal").textContent=f.imperial;
+}
+function setTape(inches,keepView){
+  tapeInches=Math.max(0,Math.min(1200,round16(inches)));
+  if(!keepView){
+    var w=tape.clientWidth||360;
+    tapeOffset=Math.max(0,tapeInches-(w/tapeZoom)*0.72);
+  }
+  drawTape();
+}
+$("tapeSlider").addEventListener("input",function(){if(!tapeLocked)setTape(parseFloat(this.value));else drawTape();});
+$("zoomSlider").addEventListener("input",function(){tapeZoom=parseFloat(this.value);setTape(tapeInches);});
+$("tLock").addEventListener("click",function(){
+  tapeLocked=!tapeLocked;
+  this.textContent=tapeLocked?"🔒 LOCKED":"🔓 LOCK";
+  this.classList.toggle("locked",tapeLocked);
+  drawTape();
+});
+document.querySelectorAll("#tapeJumps .chip").forEach(function(chip){
+  chip.addEventListener("click",function(){if(!tapeLocked)setTape(parseFloat(chip.dataset.in));});
+});
+/* drag hook to extend, drag body to scroll */
+(function(){
+  var mode=null,lastX=0;
+  tape.addEventListener("pointerdown",function(e){
+    e.preventDefault();tape.setPointerCapture(e.pointerId);
+    var r=tape.getBoundingClientRect(),x=e.clientX-r.left;
+    var endX=-tapeOffset*tapeZoom+tapeInches*tapeZoom;
+    mode=(!tapeLocked&&Math.abs(x-endX)<44)?"hook":"scroll";
+    lastX=x;
+  });
+  tape.addEventListener("pointermove",function(e){
+    if(!mode)return;
+    var r=tape.getBoundingClientRect(),x=e.clientX-r.left;
+    if(mode==="hook"){
+      setTape(tapeOffset+x/tapeZoom,true);
+    }else{
+      tapeOffset=Math.max(0,Math.min(1200,tapeOffset-(x-lastX)/tapeZoom));
+      drawTape();
+    }
+    lastX=x;
+  });
+  var end=function(){mode=null;};
+  tape.addEventListener("pointerup",end);tape.addEventListener("pointercancel",end);
+})();
+
+/* ================= HISTORY / TOTAL ================= */
+function renderHistory(){
+  $("runningTotal").textContent="Total: "+formatImperial(total)+"  ("+total.toFixed(2)+" in)";
+  var ul=$("historyList");ul.innerHTML="";
+  $("historyEmpty").style.display=history.length?"none":"block";
+  history.slice().reverse().forEach(function(item,revIdx){
+    var idx=history.length-1-revIdx;
+    var li=document.createElement("li");
+    var span=document.createElement("span");
+    span.textContent=(item.sign<0?"− ":"+ ")+formatImperial(item.inches)+"  •  "+item.label;
+    var del=document.createElement("button");del.textContent="✕";del.setAttribute("aria-label","Delete");
+    del.addEventListener("click",function(){history.splice(idx,1);persist();renderHistory();});
+    li.appendChild(span);li.appendChild(del);ul.appendChild(li);
+  });
+}
+function addToTotal(inches,sign,label,saveOnly){
+  if(!saveOnly)total+=sign*inches;
+  history.unshift({inches:inches,sign:saveOnly?1:sign,label:label,at:Date.now()});
+  history=history.slice(0,100);
+  persist();renderHistory();
+}
+$("mAdd").addEventListener("click",function(){addToTotal(measureInches(),1,"Measure");});
+$("mSubtract").addEventListener("click",function(){addToTotal(measureInches(),-1,"Measure");});
+$("mSave").addEventListener("click",function(){addToTotal(measureInches(),1,"Saved",true);});
+$("tAdd").addEventListener("click",function(){addToTotal(tapeInches,1,"Tape");});
+$("tSubtract").addEventListener("click",function(){addToTotal(tapeInches,-1,"Tape");});
+$("tSave").addEventListener("click",function(){addToTotal(tapeInches,1,"Saved tape",true);});
+$("clearTotal").addEventListener("click",function(){total=0;persist();renderHistory();});
+$("clearHistory").addEventListener("click",function(){history=[];persist();renderHistory();});
+
+/* ================= CONVERTER ================= */
+var convInches=67.5;
+function showConversion(inches){
+  convInches=inches;
+  var f=fmtAll(inches);
+  $("cReadout").textContent=f.imperial;
+  $("cReadout2").textContent=f.decimal+" • "+f.metric+" • "+(inches/12).toFixed(4)+" ft";
+  $("cDecimal").value=inches.toFixed(4);
+  $("cCm").value=inchesToCm(inches).toFixed(2);
+  $("cMm").value=(inchesToCm(inches)*10).toFixed(1);
+  $("cMeters").value=(inchesToCm(inches)/100).toFixed(4);
+  var abs=Math.abs(inches),feet=Math.floor(abs/12),rem=abs-feet*12;
+  $("cFeet").value=feet;$("cInches").value=Math.floor(rem);
+  $("cFrac").value=String(round16(rem-Math.floor(rem)));
+}
+$("cFromImperial").addEventListener("click",function(){
+  var inches=(parseFloat($("cFeet").value)||0)*12+(parseFloat($("cInches").value)||0)+parseFloat($("cFrac").value);
+  showConversion(inches);
+});
+$("cFromDecimal").addEventListener("click",function(){showConversion(parseFloat($("cDecimal").value)||0);});
+$("cFromMetric").addEventListener("click",function(){showConversion(cmToInches(parseFloat($("cCm").value)||0));});
+$("cAdd").addEventListener("click",function(){addToTotal(convInches,1,"Convert");});
+$("cSave").addEventListener("click",function(){addToTotal(convInches,1,"Saved convert",true);});
+
+/* ================= MARKS ================= */
+$("studBtn").addEventListener("click",function(){
+  var wall=(parseFloat($("wallFt").value)||0)*12;
+  var spacing=parseFloat($("studSpacing").value);
+  var marks=studMarks(wall,spacing);
+  $("studOut").innerHTML=marks.length
+    ?"<b>"+marks.length+" studs</b> at "+spacing+"&Prime; o.c. — mark at:<br>"+
+      marks.map(function(m){return formatImperial(m);}).join(" &nbsp;•&nbsp; ")+
+      "<br>Plus end stud at "+formatImperial(wall)+"."
+    :"Wall is shorter than one spacing — end studs only.";
+});
+var slumps=[
+  [1,"Very stiff — paving / dry pack. Hard to place."],
+  [2,"Stiff — curb, pavement, low-slump work."],
+  [3,"Medium — footings, slabs. Easy to finish."],
+  [4,"Medium-high — general flatwork and walls."],
+  [5,"High — pump mix, columns, congested steel."],
+  [6,"Flowing — check spec and water allowance before accepting."],
+  [7,"Very wet — segregation risk. Verify design / admixture."],
+  [8,"Too wet for most work — likely reject unless SCC/flowable spec."]
+];
+slumps.forEach(function(pair){
+  var b=document.createElement("button");b.className="chip";b.textContent=pair[0]+"″";
+  b.addEventListener("click",function(){
+    document.querySelectorAll("#slumpChips .chip").forEach(function(c){c.classList.remove("active");});
+    b.classList.add("active");
+    $("slumpOut").innerHTML="<b>"+pair[0]+"&Prime; slump</b> = "+inchesToCm(pair[0]).toFixed(1)+" cm — "+pair[1];
+  });
+  $("slumpChips").appendChild(b);
+});
+$("bfBtn").addEventListener("click",function(){
+  var bf=boardFeet(parseFloat($("bfThick").value)||0,parseFloat($("bfWidth").value)||0,
+    parseFloat($("bfLength").value)||0,parseFloat($("bfQty").value)||1);
+  $("bfOut").textContent=bf.toFixed(2)+" bd ft";
+  var qty=parseFloat($("bfQty").value)||1;
+  $("bfOut2").textContent=(bf/qty).toFixed(2)+" board feet per board • "+qty+" board(s)";
+});
+
+/* ================= INIT ================= */
+window.addEventListener("resize",function(){drawRuler();drawTape();});
+window.addEventListener("orientationchange",function(){setTimeout(function(){drawRuler();drawTape();},250);});
+applyCalibration(false);
+setTape(48);
+showConversion(67.5);
+renderHistory();
+$("studBtn").click();
+$("bfBtn").click();
+</script>
+</body>
+</html>
